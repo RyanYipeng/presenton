@@ -140,6 +140,7 @@ async def generate_presentation_structure(
             ),
             response_format=response_model.model_json_schema(),
             strict=True,
+            max_tokens=2048,  # 添加 max_tokens 限制
         )
         return PresentationStructureModel(**response)
     except Exception as e:

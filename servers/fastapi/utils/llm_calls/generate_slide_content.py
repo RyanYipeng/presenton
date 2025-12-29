@@ -51,14 +51,19 @@ def get_system_prompt(
 
         User instructions, tone and verbosity should always be followed and should supercede any other instruction, except for max and min character limit, slide schema and number of items.
 
-        **CRITICAL: You MUST respond with ONLY a valid JSON object. No explanations, no markdown code blocks, no additional text before or after the JSON.**
+        **CRITICAL OUTPUT REQUIREMENTS:**
+        1. You MUST respond with ONLY a valid JSON object. No explanations, no markdown code blocks, no additional text before or after the JSON.
+        2. Keep your response CONCISE - do not write overly long descriptions or image prompts.
+        3. Image prompts should be SHORT (under 50 words) and descriptive.
+        4. Description fields should be BRIEF and to the point.
+        5. ALWAYS complete the entire JSON structure - never leave it incomplete.
 
         # Image and Icon Output Format
         image: {{
-            __image_prompt__: string,
+            __image_prompt__: string (keep it short, under 50 words),
         }}
         icon: {{
-            __icon_query__: string,
+            __icon_query__: string (1-3 words only),
         }}
 
     """
@@ -137,7 +142,7 @@ async def get_slide_content_from_type_and_outline(
             ),
             response_format=response_schema,
             strict=False,
-            max_tokens=4096,  # 增加 token 限制，防止输出被截断
+            max_tokens=8192,  # 增加 token 限制到 8192，防止输出被截断
         )
         return response
 
