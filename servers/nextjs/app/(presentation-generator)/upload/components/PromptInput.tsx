@@ -1,5 +1,6 @@
 import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
+import { useTranslation } from "@/lib/i18n";
 
 
 interface PromptInputProps {
@@ -14,6 +15,7 @@ export function PromptInput({
 
 }: PromptInputProps) {
   const [showHint, setShowHint] = useState(false);
+  const { t } = useTranslation();
   const handleChange = (value: string) => {
     setShowHint(value.length > 0);
     onChange(value);
@@ -25,7 +27,7 @@ export function PromptInput({
           value={value}
           rows={5}
           onChange={(e) => handleChange(e.target.value)}
-          placeholder="Tell us about your presentation"
+          placeholder={t("promptPlaceholder")}
           data-testid="prompt-input"
           className={`py-4 px-5 border-2 font-medium font-instrument_sans text-base min-h-[150px] max-h-[300px] border-[#5146E5] focus-visible:ring-offset-0  focus-visible:ring-[#5146E5] overflow-y-auto  custom_scrollbar  `}
         />
@@ -34,8 +36,7 @@ export function PromptInput({
         className={`text-sm text-gray-500 font-inter font-medium ${showHint ? "opacity-100" : "opacity-0"
           }`}
       >
-        Provide specific details about your presentation needs (e.g., topic,
-        style, key points) for more accurate results
+        {t("promptHint")}
       </p>
     </div>
   );

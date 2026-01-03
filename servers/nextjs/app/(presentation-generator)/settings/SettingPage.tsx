@@ -14,6 +14,7 @@ import LLMProviderSelection from "@/components/LLMSelection";
 import Header from "../dashboard/components/Header";
 import { LLMConfig } from "@/types/llm_config";
 import { trackEvent, MixpanelEvent } from "@/utils/mixpanel";
+import { useTranslation } from "@/lib/i18n";
 
 // Button state interface
 interface ButtonState {
@@ -29,6 +30,7 @@ const SettingsPage = () => {
   const router = useRouter();
   const pathname = usePathname();
   const userConfigState = useSelector((state: RootState) => state.userConfig);
+  const { t } = useTranslation();
   const [llmConfig, setLlmConfig] = useState<LLMConfig>(
     userConfigState.llm_config
   );
@@ -36,7 +38,7 @@ const SettingsPage = () => {
   const [buttonState, setButtonState] = useState<ButtonState>({
     isLoading: false,
     isDisabled: false,
-    text: "Save Configuration",
+    text: t("saveConfiguration"),
     showProgress: false,
   });
 
@@ -69,7 +71,7 @@ const SettingsPage = () => {
         ...prev,
         isLoading: true,
         isDisabled: true,
-        text: "Saving Configuration...",
+        text: t("savingConfiguration"),
       }));
       trackEvent(MixpanelEvent.Settings_SaveConfiguration_API_Call);
       await handleSaveLLMConfig(llmConfig);
@@ -84,22 +86,22 @@ const SettingsPage = () => {
           await handleModelDownload();
         }
       }
-      toast.info("Configuration saved successfully");
+      toast.info(t("configurationSaved"));
       setButtonState(prev => ({
         ...prev,
         isLoading: false,
         isDisabled: false,
-        text: "Save Configuration",
+        text: t("saveConfiguration"),
       }));
       trackEvent(MixpanelEvent.Navigation, { from: pathname, to: "/upload" });
       router.push("/upload");
     } catch (error) {
-      toast.info(error instanceof Error ? error.message : "Failed to save configuration");
+      toast.info(error instanceof Error ? error.message : t("failedToSaveConfiguration"));
       setButtonState(prev => ({
         ...prev,
         isLoading: false,
         isDisabled: false,
-        text: "Save Configuration",
+        text: t("saveConfiguration"),
       }));
     }
   };
@@ -126,7 +128,7 @@ const SettingsPage = () => {
       setButtonState({
         isLoading: true,
         isDisabled: true,
-        text: `Downloading Model (${percentage}%)`,
+        text: `${t("downloadingModel")} (${percentage}%)`,
         showProgress: true,
         progressPercentage: percentage,
         status: downloadingModel.status,
@@ -137,10 +139,10 @@ const SettingsPage = () => {
       setTimeout(() => {
         setShowDownloadModal(false);
         setDownloadingModel(null);
-        toast.info("Model downloaded successfully!");
+        toast.info(t("modelDownloadedSuccessfully"));
       }, 2000);
     }
-  }, [downloadingModel]);
+  }, [downloadingModel, t]);
 
   useEffect(() => {
     if (!canChangeKeys) {
@@ -209,8 +211,8 @@ const SettingsPage = () => {
               {/* Title */}
               <h3 className="text-lg font-semibold text-gray-900 mb-2">
                 {downloadingModel.done
-                  ? "Download Complete!"
-                  : "Downloading Model"}
+                  ? t("downloadComplete")
+                  : t("downloadingModel")}
               </h3>
 
               {/* Model Name */}
@@ -228,7 +230,7 @@ const SettingsPage = () => {
                     />
                   </div>
                   <p className="text-sm text-gray-600 mt-2">
-                    {downloadProgress}% Complete
+                    {downloadProgress}% {t("complete")}
                   </p>
                 </div>
               )}
@@ -248,11 +250,11 @@ const SettingsPage = () => {
                 downloadingModel.status !== "pulled" && (
                   <div className="text-xs text-gray-500">
                     {downloadingModel.status === "downloading" &&
-                      "Downloading model files..."}
+                      t("downloadingModelFiles")}
                     {downloadingModel.status === "verifying" &&
-                      "Verifying model integrity..."}
+                      t("verifyingModelIntegrity")}
                     {downloadingModel.status === "pulling" &&
-                      "Pulling model from registry..."}
+                      t("pullingModelFromRegistry")}
                   </div>
                 )}
 
@@ -261,12 +263,12 @@ const SettingsPage = () => {
                 <div className="mt-4 p-3 bg-gray-50 rounded-lg">
                   <div className="flex justify-between text-xs text-gray-600">
                     <span>
-                      Downloaded:{" "}
+                      {t("downloaded")}:{" "}
                       {(downloadingModel.downloaded / 1024 / 1024).toFixed(1)}{" "}
                       MB
                     </span>
                     <span>
-                      Total: {(downloadingModel.size / 1024 / 1024).toFixed(1)}{" "}
+                      {t("total")}: {(downloadingModel.size / 1024 / 1024).toFixed(1)}{" "}
                       MB
                     </span>
                   </div>

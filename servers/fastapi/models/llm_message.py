@@ -1,4 +1,4 @@
-from typing import Any, List, Literal, Optional
+from typing import Any, List, Literal, Optional, Union
 from pydantic import BaseModel
 from google.genai.types import Content as GoogleContent
 
@@ -9,9 +9,28 @@ class LLMMessage(BaseModel):
     pass
 
 
+class LLMImageContent(BaseModel):
+    """Image content for vision-capable models"""
+    type: Literal["image"] = "image"
+    image_url: str  # Can be data URL (data:image/png;base64,...) or HTTP URL
+    media_type: Optional[str] = None  # e.g., "image/png", "image/jpeg"
+
+
+class LLMTextContent(BaseModel):
+    """Text content part"""
+    type: Literal["text"] = "text"
+    text: str
+
+
 class LLMUserMessage(LLMMessage):
     role: Literal["user"] = "user"
     content: str
+
+
+class LLMUserMessageWithVision(LLMMessage):
+    """User message that can contain both text and images for vision models"""
+    role: Literal["user"] = "user"
+    content: List[Union[LLMTextContent, LLMImageContent]]
 
 
 class LLMSystemMessage(LLMMessage):

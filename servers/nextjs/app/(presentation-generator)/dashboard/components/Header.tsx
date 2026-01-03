@@ -8,8 +8,10 @@ import { usePathname } from "next/navigation";
 import HeaderNav from "@/app/(presentation-generator)/components/HeaderNab";
 import { Layout, FilePlus2 } from "lucide-react";
 import { trackEvent, MixpanelEvent } from "@/utils/mixpanel";
+import { useTranslation } from "@/lib/i18n";
 const Header = () => {
   const pathname = usePathname();
+  const { t } = useTranslation();
   return (
     <div className="bg-[#5146E5] w-full shadow-lg sticky top-0 z-50">
       <Wrapper>
@@ -33,7 +35,7 @@ const Header = () => {
               role="menuitem"
             >
               <FilePlus2 className="w-5 h-5" />
-              <span className="text-sm font-medium font-inter">Create Template</span>
+              <span className="text-sm font-medium font-inter">{t("createTemplate")}</span>
             </Link>
             <Link
               href="/template-preview"
@@ -43,7 +45,7 @@ const Header = () => {
               role="menuitem"
             >
               <Layout className="w-5 h-5" />
-              <span className="text-sm font-medium font-inter">Templates</span>
+              <span className="text-sm font-medium font-inter">{t("templates")}</span>
             </Link>
             <HeaderNav />
           </div>

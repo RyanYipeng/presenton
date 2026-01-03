@@ -1,7 +1,8 @@
 import asyncio
+import base64
 import dirtyjson
 import json
-from typing import AsyncGenerator, List, Optional
+from typing import AsyncGenerator, List, Optional, Union
 from fastapi import HTTPException
 from openai import AsyncOpenAI
 from openai.types.chat.chat_completion_chunk import (
@@ -30,6 +31,9 @@ from models.llm_message import (
     LLMMessage,
     LLMSystemMessage,
     LLMUserMessage,
+    LLMUserMessageWithVision,
+    LLMImageContent,
+    LLMTextContent,
 )
 from models.llm_tool_call import (
     AnthropicToolCall,
@@ -62,11 +66,78 @@ from utils.schema_utils import (
 )
 
 
+# Vision-capable models by provider
+VISION_CAPABLE_MODELS = {
+    LLMProvider.OPENAI: [
+        "gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "gpt-4-vision-preview",
+        "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "o1", "o1-mini", "o1-pro", "o3", "o3-mini", "o4-mini",
+    ],
+    LLMProvider.GOOGLE: [
+        "gemini-2.0-flash", "gemini-2.0-flash-exp", "gemini-1.5-flash", "gemini-1.5-pro",
+        "gemini-pro-vision", "models/gemini-2.0-flash", "models/gemini-1.5-flash",
+        "models/gemini-1.5-pro", "models/gemini-pro-vision",
+    ],
+    LLMProvider.ANTHROPIC: [
+        "claude-3-5-sonnet-20241022", "claude-3-5-sonnet-latest", "claude-3-5-haiku-20241022",
+        "claude-3-opus-20240229", "claude-3-sonnet-20240229", "claude-3-haiku-20240307",
+        "claude-sonnet-4-20250514", "claude-4-opus-20250514",
+    ],
+    LLMProvider.OLLAMA: [
+        "llava", "llava:7b", "llava:13b", "llava:34b",
+        "llava-llama3", "llava-phi3", "bakllava",
+        "moondream", "moondream2",
+    ],
+    LLMProvider.CUSTOM: [],  # Custom providers - assume vision support, user is responsible
+}
+
+
 class LLMClient:
     def __init__(self):
         self.llm_provider = get_llm_provider()
         self._client = self._get_client()
         self.tool_calls_handler = LLMToolCallsHandler(self)
+
+    def supports_vision(self, model: Optional[str] = None) -> bool:
+        """
+        Check if the current LLM provider and model support vision/image input.
+        For custom providers, we assume vision support and let the user handle it.
+        """
+        if model is None:
+            model = get_model()
+        
+        if self.llm_provider == LLMProvider.CUSTOM:
+            # For custom providers, assume vision support - user is responsible
+            return True
+        
+        vision_models = VISION_CAPABLE_MODELS.get(self.llm_provider, [])
+        
+        # Check if model matches any vision-capable model (case-insensitive, partial match)
+        model_lower = model.lower() if model else ""
+        for vision_model in vision_models:
+            if vision_model.lower() in model_lower or model_lower in vision_model.lower():
+                return True
+        
+        return False
+
+    def get_vision_warning(self, model: Optional[str] = None) -> Optional[str]:
+        """
+        Get a warning message if the model may not support vision.
+        Returns None if vision is supported.
+        """
+        if model is None:
+            model = get_model()
+        
+        if self.supports_vision(model):
+            return None
+        
+        provider_name = self.llm_provider.value.upper()
+        return (
+            f"Warning: The selected model '{model}' ({provider_name}) may not support image/vision input. "
+            f"Template generation requires analyzing slide images. "
+            f"For best results, consider using a vision-capable model like: "
+            f"GPT-4o (OpenAI), Gemini 2.0 Flash (Google), Claude 3.5 Sonnet (Anthropic), or LLaVA (Ollama)."
+        )
+
 
     # ? Use tool calls
     def use_tool_calls_for_structured_output(self) -> bool:
@@ -1782,3 +1853,231 @@ class LLMClient:
             [each.text for each in response.content if each.type == "text"]
         )
         return result
+
+    # ? Vision-enabled generation methods for template creation
+    async def _generate_with_vision_openai(
+        self,
+        model: str,
+        system_prompt: str,
+        user_text: str,
+        images: List[dict],  # List of {"base64": str, "media_type": str}
+        max_tokens: Optional[int] = None,
+    ) -> str:
+        """Generate content with vision support using OpenAI API."""
+        client: AsyncOpenAI = self._client
+        
+        # Build content array with images and text
+        content = []
+        for img in images:
+            content.append({
+                "type": "image_url",
+                "image_url": {
+                    "url": f"data:{img['media_type']};base64,{img['base64']}",
+                    "detail": "high"
+                }
+            })
+        content.append({"type": "text", "text": user_text})
+        
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": content}
+        ]
+        
+        response = await client.chat.completions.create(
+            model=model,
+            messages=messages,
+            max_tokens=max_tokens or 16000,
+        )
+        
+        if len(response.choices) == 0:
+            return ""
+        
+        return response.choices[0].message.content or ""
+
+    async def _generate_with_vision_google(
+        self,
+        model: str,
+        system_prompt: str,
+        user_text: str,
+        images: List[dict],
+        max_tokens: Optional[int] = None,
+    ) -> str:
+        """Generate content with vision support using Google Gemini API."""
+        client: genai.Client = self._client
+        
+        # Build parts with images and text
+        parts = []
+        for img in images:
+            parts.append(GoogleContentPart.from_bytes(
+                data=base64.b64decode(img['base64']),
+                mime_type=img['media_type']
+            ))
+        parts.append(GoogleContentPart(text=user_text))
+        
+        contents = [GoogleContent(role="user", parts=parts)]
+        
+        response = await asyncio.to_thread(
+            client.models.generate_content,
+            model=model,
+            contents=contents,
+            config=GenerateContentConfig(
+                system_instruction=system_prompt,
+                max_output_tokens=max_tokens or 16000,
+            ),
+        )
+        
+        if not response.candidates or not response.candidates[0].content.parts:
+            return ""
+        
+        return response.candidates[0].content.parts[0].text or ""
+
+    async def _generate_with_vision_anthropic(
+        self,
+        model: str,
+        system_prompt: str,
+        user_text: str,
+        images: List[dict],
+        max_tokens: Optional[int] = None,
+    ) -> str:
+        """Generate content with vision support using Anthropic Claude API."""
+        client: AsyncAnthropic = self._client
+        
+        # Build content array with images and text
+        content = []
+        for img in images:
+            content.append({
+                "type": "image",
+                "source": {
+                    "type": "base64",
+                    "media_type": img['media_type'],
+                    "data": img['base64'],
+                }
+            })
+        content.append({"type": "text", "text": user_text})
+        
+        response = await client.messages.create(
+            model=model,
+            system=system_prompt,
+            messages=[{"role": "user", "content": content}],
+            max_tokens=max_tokens or 16000,
+        )
+        
+        text_content = ""
+        for block in response.content:
+            if block.type == "text":
+                text_content = block.text
+                break
+        
+        return text_content
+
+    async def _generate_with_vision_ollama(
+        self,
+        model: str,
+        system_prompt: str,
+        user_text: str,
+        images: List[dict],
+        max_tokens: Optional[int] = None,
+    ) -> str:
+        """Generate content with vision support using Ollama (OpenAI-compatible API)."""
+        # Ollama uses OpenAI-compatible API
+        return await self._generate_with_vision_openai(
+            model=model,
+            system_prompt=system_prompt,
+            user_text=user_text,
+            images=images,
+            max_tokens=max_tokens,
+        )
+
+    async def _generate_with_vision_custom(
+        self,
+        model: str,
+        system_prompt: str,
+        user_text: str,
+        images: List[dict],
+        max_tokens: Optional[int] = None,
+    ) -> str:
+        """Generate content with vision support using custom OpenAI-compatible API."""
+        # Custom providers use OpenAI-compatible API
+        return await self._generate_with_vision_openai(
+            model=model,
+            system_prompt=system_prompt,
+            user_text=user_text,
+            images=images,
+            max_tokens=max_tokens,
+        )
+
+    async def generate_with_vision(
+        self,
+        system_prompt: str,
+        user_text: str,
+        images: List[dict],  # List of {"base64": str, "media_type": str}
+        model: Optional[str] = None,
+        max_tokens: Optional[int] = None,
+    ) -> str:
+        """
+        Generate content using vision-capable models.
+        
+        Args:
+            system_prompt: System prompt for the model
+            user_text: User text prompt
+            images: List of images as {"base64": str, "media_type": str}
+            model: Optional model override, defaults to configured model
+            max_tokens: Optional max tokens limit
+            
+        Returns:
+            Generated text content
+        """
+        if model is None:
+            model = get_model()
+        
+        content = None
+        match self.llm_provider:
+            case LLMProvider.OPENAI:
+                content = await self._generate_with_vision_openai(
+                    model=model,
+                    system_prompt=system_prompt,
+                    user_text=user_text,
+                    images=images,
+                    max_tokens=max_tokens,
+                )
+            case LLMProvider.GOOGLE:
+                content = await self._generate_with_vision_google(
+                    model=model,
+                    system_prompt=system_prompt,
+                    user_text=user_text,
+                    images=images,
+                    max_tokens=max_tokens,
+                )
+            case LLMProvider.ANTHROPIC:
+                content = await self._generate_with_vision_anthropic(
+                    model=model,
+                    system_prompt=system_prompt,
+                    user_text=user_text,
+                    images=images,
+                    max_tokens=max_tokens,
+                )
+            case LLMProvider.OLLAMA:
+                content = await self._generate_with_vision_ollama(
+                    model=model,
+                    system_prompt=system_prompt,
+                    user_text=user_text,
+                    images=images,
+                    max_tokens=max_tokens,
+                )
+            case LLMProvider.CUSTOM:
+                content = await self._generate_with_vision_custom(
+                    model=model,
+                    system_prompt=system_prompt,
+                    user_text=user_text,
+                    images=images,
+                    max_tokens=max_tokens,
+                )
+        
+        if content is None:
+            raise HTTPException(
+                status_code=400,
+                detail="LLM did not return any content",
+            )
+        
+        return content
+

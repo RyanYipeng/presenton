@@ -28,6 +28,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ToolTip from "@/components/ToolTip";
+import { useTranslation } from "@/lib/i18n";
 
 // Types
 interface ConfigurationSelectsProps {
@@ -46,7 +47,8 @@ const SLIDE_OPTIONS: SlideOption[] = ["5", "8", "9", "10", "11", "12", "13", "14
 const SlideCountSelect: React.FC<{
   value: string | null;
   onValueChange: (value: string) => void;
-}> = ({ value, onValueChange }) => {
+  t: (key: any) => string;
+}> = ({ value, onValueChange, t }) => {
   const [customInput, setCustomInput] = useState(
     value && !SLIDE_OPTIONS.includes(value as SlideOption) ? value : ""
   );
@@ -72,7 +74,7 @@ const SlideCountSelect: React.FC<{
         className="w-[180px] font-instrument_sans font-medium bg-blue-100 border-blue-200 focus-visible:ring-blue-300"
         data-testid="slides-select"
       >
-        <SelectValue placeholder="Select Slides" />
+        <SelectValue placeholder={t("selectSlides")} />
       </SelectTrigger>
       <SelectContent className="font-instrument_sans">
         {/* Sticky custom input at the top */}
@@ -104,14 +106,14 @@ const SlideCountSelect: React.FC<{
               placeholder="--"
               className="h-8 w-16 px-2 text-sm"
             />
-            <span className="text-sm font-medium">slides</span>
+            <span className="text-sm font-medium">{t("slides")}</span>
           </div>
         </div>
 
         {/* Hidden item to allow SelectValue to render custom selection */}
         {value && !SLIDE_OPTIONS.includes(value as SlideOption) && (
           <SelectItem value={value} className="hidden">
-            {value} slides
+            {value} {t("slides")}
           </SelectItem>
         )}
 
@@ -122,7 +124,7 @@ const SlideCountSelect: React.FC<{
             className="font-instrument_sans text-sm font-medium"
             role="option"
           >
-            {option} slides
+            {option} {t("slides")}
           </SelectItem>
         ))}
       </SelectContent>
@@ -138,7 +140,8 @@ const LanguageSelect: React.FC<{
   onValueChange: (value: string) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}> = ({ value, onValueChange, open, onOpenChange }) => (
+  t: (key: any) => string;
+}> = ({ value, onValueChange, open, onOpenChange, t }) => (
   <Popover open={open} onOpenChange={onOpenChange}>
     <PopoverTrigger asChild>
       <Button
@@ -150,7 +153,7 @@ const LanguageSelect: React.FC<{
         className="w-[200px] justify-between font-instrument_sans font-semibold overflow-hidden bg-blue-100 hover:bg-blue-100 border-blue-200 focus-visible:ring-blue-300 border-none"
       >
         <p className="text-sm font-medium truncate">
-          {value || "Select language"}
+          {value || t("selectLanguage")}
         </p>
         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </Button>
@@ -158,11 +161,11 @@ const LanguageSelect: React.FC<{
     <PopoverContent className="w-[300px] p-0" align="end">
       <Command>
         <CommandInput
-          placeholder="Search language..."
+          placeholder={t("searchLanguage")}
           className="font-instrument_sans"
         />
         <CommandList>
-          <CommandEmpty>No language found.</CommandEmpty>
+          <CommandEmpty>{t("noLanguageFound")}</CommandEmpty>
           <CommandGroup>
             {Object.values(LanguageType).map((language) => (
               <CommandItem
@@ -197,6 +200,7 @@ export function ConfigurationSelects({
 }: ConfigurationSelectsProps) {
   const [openLanguage, setOpenLanguage] = useState(false);
   const [openAdvanced, setOpenAdvanced] = useState(false);
+  const { t } = useTranslation();
 
   const [advancedDraft, setAdvancedDraft] = useState({
     tone: config.tone,
@@ -236,18 +240,20 @@ export function ConfigurationSelects({
       <SlideCountSelect
         value={config.slides}
         onValueChange={(value) => onConfigChange("slides", value)}
+        t={t}
       />
       <LanguageSelect
         value={config.language}
         onValueChange={(value) => onConfigChange("language", value)}
         open={openLanguage}
         onOpenChange={setOpenLanguage}
+        t={t}
       />
-      <ToolTip content="Advanced settings">
+      <ToolTip content={t("advancedSettings")}>
 
       <button
-        aria-label="Advanced settings"
-        title="Advanced settings"
+        aria-label={t("advancedSettings")}
+        title={t("advancedSettings")}
         type="button"
         onClick={() => handleOpenAdvancedChange(true)}
         className="ml-auto flex items-center gap-2 text-sm underline underline-offset-4  bg-blue-100 hover:bg-blue-100 border-blue-200 focus-visible:ring-blue-300 border-none p-2 rounded-md font-instrument_sans font-medium"
@@ -259,20 +265,20 @@ export function ConfigurationSelects({
       <Dialog open={openAdvanced} onOpenChange={handleOpenAdvancedChange}>
         <DialogContent className="max-w-2xl font-instrument_sans">
           <DialogHeader>
-            <DialogTitle>Advanced settings</DialogTitle>
+            <DialogTitle>{t("advancedSettings")}</DialogTitle>
           </DialogHeader>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {/* Tone */}
             <div className="w-full flex flex-col gap-2">
-              <label className="text-sm font-semibold text-gray-700">Tone</label>
-              <p className="text-xs text-gray-500">Controls the writing style (e.g., casual, professional, funny).</p>
+              <label className="text-sm font-semibold text-gray-700">{t("tone")}</label>
+              <p className="text-xs text-gray-500">{t("toneDescription")}</p>
               <Select
                 value={advancedDraft.tone}
                 onValueChange={(value) => setAdvancedDraft((prev) => ({ ...prev, tone: value as ToneType }))}
               >
                 <SelectTrigger className="w-full font-instrument_sans capitalize font-medium bg-blue-100 border-blue-200 focus-visible:ring-blue-300">
-                  <SelectValue placeholder="Select tone" />
+                  <SelectValue placeholder={t("selectTone")} />
                 </SelectTrigger>
                 <SelectContent className="font-instrument_sans">
                   {Object.values(ToneType).map((tone) => (
@@ -286,14 +292,14 @@ export function ConfigurationSelects({
 
             {/* Verbosity */}
             <div className="w-full flex flex-col gap-2">
-              <label className="text-sm font-semibold text-gray-700">Verbosity</label>
-              <p className="text-xs text-gray-500">Controls how detailed slide descriptions are: concise, standard, or text-heavy.</p>
+              <label className="text-sm font-semibold text-gray-700">{t("verbosity")}</label>
+              <p className="text-xs text-gray-500">{t("verbosityDescription")}</p>
               <Select
                 value={advancedDraft.verbosity}
                 onValueChange={(value) => setAdvancedDraft((prev) => ({ ...prev, verbosity: value as VerbosityType }))}
               >
                 <SelectTrigger className="w-full font-instrument_sans capitalize font-medium bg-blue-100 border-blue-200 focus-visible:ring-blue-300">
-                  <SelectValue placeholder="Select verbosity" />
+                  <SelectValue placeholder={t("selectVerbosity")} />
                 </SelectTrigger>
                 <SelectContent className="font-instrument_sans">
                   {Object.values(VerbosityType).map((verbosity) => (
@@ -310,52 +316,52 @@ export function ConfigurationSelects({
             {/* Toggles */}
             <div className="w-full flex flex-col gap-2 p-3 rounded-md bg-blue-100 border-blue-200">
               <div className="flex items-center justify-between">
-                <label className="text-sm font-semibold text-gray-700">Include table of contents</label>
+                <label className="text-sm font-semibold text-gray-700">{t("includeTableOfContents")}</label>
                 <Switch
                   checked={advancedDraft.includeTableOfContents}
                   onCheckedChange={(checked) => setAdvancedDraft((prev) => ({ ...prev, includeTableOfContents: checked }))}
                 />
               </div>
-              <p className="text-xs text-gray-600">Add an index slide summarizing sections (requires 3+ slides).</p>
+              <p className="text-xs text-gray-600">{t("tableOfContentsDescription")}</p>
             </div>
             <div className="w-full flex flex-col gap-2 p-3 rounded-md bg-blue-100 border-blue-200">
               <div className="flex items-center justify-between">
-                <label className="text-sm font-semibold text-gray-700">Title slide</label>
+                <label className="text-sm font-semibold text-gray-700">{t("titleSlide")}</label>
                 <Switch
                   checked={advancedDraft.includeTitleSlide}
                   onCheckedChange={(checked) => setAdvancedDraft((prev) => ({ ...prev, includeTitleSlide: checked }))}
                 />
               </div>
-              <p className="text-xs text-gray-600">Include a title slide as the first slide.</p>
+              <p className="text-xs text-gray-600">{t("titleSlideDescription")}</p>
             </div>
             <div className="w-full flex flex-col gap-2 p-3 rounded-md bg-blue-100 border-blue-200">
               <div className="flex items-center justify-between">
-                <label className="text-sm font-semibold text-gray-700">Web search</label>
+                <label className="text-sm font-semibold text-gray-700">{t("webSearch")}</label>
                 <Switch
                   checked={advancedDraft.webSearch}
                   onCheckedChange={(checked) => setAdvancedDraft((prev) => ({ ...prev, webSearch: checked }))}
                 />
               </div>
-              <p className="text-xs text-gray-600">Allow the model to consult the web for fresher facts.</p>
+              <p className="text-xs text-gray-600">{t("webSearchDescription")}</p>
             </div>
 
             {/* Instructions */}
             <div className="w-full sm:col-span-2 flex flex-col gap-2">
-              <label className="text-sm font-semibold text-gray-700">Instructions</label>
-              <p className="text-xs text-gray-500">Optional guidance for the AI. These override defaults except format constraints.</p>
+              <label className="text-sm font-semibold text-gray-700">{t("instructions")}</label>
+              <p className="text-xs text-gray-500">{t("instructionsDescription")}</p>
               <Textarea
                 value={advancedDraft.instructions}
                 rows={4}
                 onChange={(e) => setAdvancedDraft((prev) => ({ ...prev, instructions: e.target.value }))}
-                placeholder="Example: Focus on enterprise buyers, emphasize ROI and security compliance. Keep slides data-driven, avoid jargon, and include a short call-to-action on the final slide."
+                placeholder={t("instructionsPlaceholder")}
                 className="py-2 px-3 border-2 font-medium text-sm min-h-[100px] max-h-[200px] border-blue-200 focus-visible:ring-offset-0 focus-visible:ring-blue-300"
               />
             </div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => handleOpenAdvancedChange(false)}>Cancel</Button>
-            <Button onClick={handleSaveAdvanced} className="bg-[#5141e5] text-white hover:bg-[#5141e5]/90">Save</Button>
+            <Button variant="outline" onClick={() => handleOpenAdvancedChange(false)}>{t("cancel")}</Button>
+            <Button onClick={handleSaveAdvanced} className="bg-[#5141e5] text-white hover:bg-[#5141e5]/90">{t("save")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

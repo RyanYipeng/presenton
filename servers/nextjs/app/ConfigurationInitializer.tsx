@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { setCanChangeKeys, setLLMConfig } from '@/store/slices/userConfig';
+import { initLanguage } from '@/store/slices/languageSlice';
 import { hasValidLLMConfig } from '@/utils/storeHelpers';
 import { usePathname, useRouter } from 'next/navigation';
 import { useDispatch } from 'react-redux';
@@ -14,6 +15,11 @@ export function ConfigurationInitializer({ children }: { children: React.ReactNo
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
   const route = usePathname();
+
+  // Initialize language from localStorage
+  useEffect(() => {
+    dispatch(initLanguage());
+  }, [dispatch]);
 
   // Fetch user config state
   useEffect(() => {

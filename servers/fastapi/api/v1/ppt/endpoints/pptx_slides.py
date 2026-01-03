@@ -569,10 +569,18 @@ async def _convert_pptx_to_pdf(pptx_path: str, temp_dir: str) -> str:
         pdf_filename = "temp_presentation.pdf"
         pdf_path = os.path.join(screenshots_dir, pdf_filename)
 
+        # Determine the correct LibreOffice command based on OS
+        # Windows uses 'soffice', Linux/Mac use 'libreoffice'
+        import platform
+        if platform.system() == "Windows":
+            libreoffice_cmd = "soffice"
+        else:
+            libreoffice_cmd = "libreoffice"
+
         try:
             result = subprocess.run(
                 [
-                    "libreoffice",
+                    libreoffice_cmd,
                     "--headless",
                     "--convert-to",
                     "pdf",
@@ -595,6 +603,11 @@ async def _convert_pptx_to_pdf(pptx_path: str, temp_dir: str) -> str:
         except subprocess.CalledProcessError as e:
             error_msg = e.stderr if e.stderr else str(e)
             raise Exception(f"LibreOffice PDF conversion failed: {error_msg}")
+        except FileNotFoundError:
+            raise Exception(
+                f"LibreOffice not found. Please install LibreOffice and add it to PATH. "
+                f"On Windows, add 'C:\\Program Files\\LibreOffice\\program' to your PATH environment variable."
+            )
 
         # Find the generated PDF file (LibreOffice uses original filename)
         pdf_files = [f for f in os.listdir(screenshots_dir) if f.endswith(".pdf")]
@@ -607,7 +620,7 @@ async def _convert_pptx_to_pdf(pptx_path: str, temp_dir: str) -> str:
 
     except Exception as e:
         # Re-raise the specific exceptions we've already handled
-        if "timed out" in str(e) or "failed:" in str(e):
+        if "timed out" in str(e) or "failed:" in str(e) or "not found" in str(e):
             raise
         # Handle any other unexpected exceptions
         raise Exception(f"Screenshot generation failed: {str(e)}")

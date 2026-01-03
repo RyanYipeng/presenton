@@ -5,12 +5,12 @@ from typing import Optional, List, Dict
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, File, UploadFile, Form, Depends
 from pydantic import BaseModel
-from openai import OpenAI
-from openai import APIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
 from utils.asset_directory_utils import get_images_directory
 from services.database import get_async_session
+from services.llm_client import LLMClient
+from utils.llm_provider import get_model, get_llm_provider
 from models.sql.presentation_layout_code import PresentationLayoutCodeModel
 from .prompts import (
     GENERATE_HTML_SYSTEM_PROMPT,
@@ -58,6 +58,15 @@ class HtmlToReactResponse(BaseModel):
     success: bool
     react_component: str
     message: Optional[str] = None
+
+
+# Request/Response models for LLM config check
+class LLMConfigResponse(BaseModel):
+    has_llm_configured: bool
+    provider: Optional[str] = None
+    model: Optional[str] = None
+    supports_vision: bool = False
+    vision_warning: Optional[str] = None
 
 
 # Request/Response models for layout management endpoints
@@ -127,21 +136,54 @@ class TemplateInfo(BaseModel):
     created_at: Optional[datetime] = None
 
 
+# ENDPOINT: Check LLM configuration for template generation
+@SLIDE_TO_HTML_ROUTER.get("/llm-config", response_model=LLMConfigResponse)
+async def check_llm_config():
+    """
+    Check if LLM is configured and whether it supports vision for template generation.
+    
+    Returns:
+        LLMConfigResponse with LLM configuration status and vision capability
+    """
+    try:
+        llm_client = LLMClient()
+        model = get_model()
+        provider = get_llm_provider()
+        
+        supports_vision = llm_client.supports_vision(model)
+        vision_warning = llm_client.get_vision_warning(model)
+        
+        return LLMConfigResponse(
+            has_llm_configured=True,
+            provider=provider.value,
+            model=model,
+            supports_vision=supports_vision,
+            vision_warning=vision_warning,
+        )
+    except Exception as e:
+        # LLM not configured or error
+        return LLMConfigResponse(
+            has_llm_configured=False,
+            provider=None,
+            model=None,
+            supports_vision=False,
+            vision_warning=f"LLM not configured: {str(e)}. Please configure your LLM API in settings.",
+        )
+
+
 async def generate_html_from_slide(
     base64_image: str,
     media_type: str,
     xml_content: str,
-    api_key: str,
     fonts: Optional[List[str]] = None,
 ) -> str:
     """
-    Generate HTML content from slide image and XML using OpenAI GPT-5 Responses API.
+    Generate HTML content from slide image and XML using the configured LLM.
 
     Args:
         base64_image: Base64 encoded image data
         media_type: MIME type of the image (e.g., 'image/png')
         xml_content: OXML content as text
-        api_key: OpenAI API key
         fonts: Optional list of normalized root font families to prefer in output
 
     Returns:
@@ -150,94 +192,79 @@ async def generate_html_from_slide(
     Raises:
         HTTPException: If API call fails or no content is generated
     """
-    print(
-        f"Generating HTML from slide image and XML using OpenAI GPT-5 Responses API..."
-    )
+    llm_client = LLMClient()
+    model = get_model()
+    provider = get_llm_provider()
+    
+    print(f"Generating HTML from slide image using {provider.value} ({model})...")
+    
+    # Check vision capability and log warning if needed
+    vision_warning = llm_client.get_vision_warning(model)
+    if vision_warning:
+        print(f"[WARNING] {vision_warning}")
+    
     try:
-        client = OpenAI(api_key=api_key)
-
-        # Compose input for Responses API. Include system prompt, image (separate), OXML and optional fonts text.
-        data_url = f"data:{media_type};base64,{base64_image}"
+        # Build user text with OXML and fonts
         fonts_text = (
             f"\nFONTS (Normalized root families used in this slide, use where it is required): {', '.join(fonts)}"
             if fonts
             else ""
         )
-        user_text = f"OXML: \n\n{fonts_text}"
-        input_payload = [
-            {"role": "system", "content": GENERATE_HTML_SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "input_image", "image_url": data_url},
-                    {"type": "input_text", "text": user_text},
-                ],
-            },
-        ]
-
-        print("Making Responses API request for HTML generation...")
-        response = client.responses.create(
-            model="gpt-5",
-            input=input_payload,
-            reasoning={"effort": "high"},
-            text={"verbosity": "low"},
-        )
-
-        # Extract the response text
-        html_content = (
-            getattr(response, "output_text", None)
-            or getattr(response, "text", None)
-            or ""
+        user_text = f"OXML: {xml_content}\n{fonts_text}"
+        
+        # Use the unified vision generation method
+        html_content = await llm_client.generate_with_vision(
+            system_prompt=GENERATE_HTML_SYSTEM_PROMPT,
+            user_text=user_text,
+            images=[{"base64": base64_image, "media_type": media_type}],
+            model=model,
+            max_tokens=16000,
         )
 
         print(f"Received HTML content length: {len(html_content)}")
 
         if not html_content:
             raise HTTPException(
-                status_code=500, detail="No HTML content generated by OpenAI GPT-5"
+                status_code=500, detail=f"No HTML content generated by {provider.value}"
             )
 
         return html_content
 
-    except APIError as e:
-        print(f"OpenAI API Error: {e}")
-        raise HTTPException(
-            status_code=500, detail=f"OpenAI API error during HTML generation: {str(e)}"
-        )
+    except HTTPException:
+        raise
     except Exception as e:
-        # Handle various API errors
         error_msg = str(e)
         print(f"Exception occurred: {error_msg}")
         print(f"Exception type: {type(e)}")
         if "timeout" in error_msg.lower():
             raise HTTPException(
                 status_code=408,
-                detail=f"OpenAI API timeout during HTML generation: {error_msg}",
+                detail=f"LLM API timeout during HTML generation: {error_msg}",
             )
         elif "connection" in error_msg.lower():
             raise HTTPException(
                 status_code=503,
-                detail=f"OpenAI API connection error during HTML generation: {error_msg}",
+                detail=f"LLM API connection error during HTML generation: {error_msg}",
             )
         else:
             raise HTTPException(
                 status_code=500,
-                detail=f"OpenAI API error during HTML generation: {error_msg}",
+                detail=f"LLM API error during HTML generation: {error_msg}",
             )
 
 
 async def generate_react_component_from_html(
     html_content: str,
-    api_key: str,
     image_base64: Optional[str] = None,
     media_type: Optional[str] = None,
 ) -> str:
     """
-    Convert HTML content to TSX React component using OpenAI GPT-5 Responses API.
+    Convert HTML content to TSX React component using the configured LLM.
 
     Args:
         html_content: Generated HTML content
-        api_key: OpenAI API key
+        image_base64: Optional base64 encoded image for visual context
+        media_type: Optional media type of the image
 
     Returns:
         Generated TSX React component code as string
@@ -245,40 +272,47 @@ async def generate_react_component_from_html(
     Raises:
         HTTPException: If API call fails or no content is generated
     """
+    llm_client = LLMClient()
+    model = get_model()
+    provider = get_llm_provider()
+    
+    print(f"Generating React component using {provider.value} ({model})...")
+    
     try:
-        client = OpenAI(api_key=api_key)
-
-        print("Making Responses API request for React component generation...")
-
-        # Build payload with optional image
-        content_parts = [{"type": "input_text", "text": f"HTML INPUT:\n{html_content}"}]
+        user_text = f"HTML INPUT:\n{html_content}"
+        
+        # Build images list if image is provided
+        images = []
         if image_base64 and media_type:
-            data_url = f"data:{media_type};base64,{image_base64}"
-            content_parts.insert(0, {"type": "input_image", "image_url": data_url})
-
-        input_payload = [
-            {"role": "system", "content": HTML_TO_REACT_SYSTEM_PROMPT},
-            {"role": "user", "content": content_parts},
-        ]
-
-        response = client.responses.create(
-            model="gpt-5",
-            input=input_payload,
-            reasoning={"effort": "minimal"},
-            text={"verbosity": "low"},
-        )
-
-        react_content = (
-            getattr(response, "output_text", None)
-            or getattr(response, "text", None)
-            or ""
-        )
+            images.append({"base64": image_base64, "media_type": media_type})
+        
+        # Use vision method if we have images, otherwise use regular generate
+        if images:
+            react_content = await llm_client.generate_with_vision(
+                system_prompt=HTML_TO_REACT_SYSTEM_PROMPT,
+                user_text=user_text,
+                images=images,
+                model=model,
+                max_tokens=16000,
+            )
+        else:
+            # No image, use regular text generation
+            from models.llm_message import LLMSystemMessage, LLMUserMessage
+            messages = [
+                LLMSystemMessage(content=HTML_TO_REACT_SYSTEM_PROMPT),
+                LLMUserMessage(content=user_text),
+            ]
+            react_content = await llm_client.generate(
+                model=model,
+                messages=messages,
+                max_tokens=16000,
+            )
 
         print(f"Received React content length: {len(react_content)}")
 
         if not react_content:
             raise HTTPException(
-                status_code=500, detail="No React component generated by OpenAI GPT-5"
+                status_code=500, detail=f"No React component generated by {provider.value}"
             )
 
         react_content = (
@@ -302,31 +336,26 @@ async def generate_react_component_from_html(
         print(f"Filtered React content length: {len(filtered_react_content)}")
 
         return filtered_react_content
-    except APIError as e:
-        print(f"OpenAI API Error: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"OpenAI API error during React generation: {str(e)}",
-        )
+    except HTTPException:
+        raise
     except Exception as e:
-        # Handle various API errors
         error_msg = str(e)
         print(f"Exception occurred: {error_msg}")
         print(f"Exception type: {type(e)}")
         if "timeout" in error_msg.lower():
             raise HTTPException(
                 status_code=408,
-                detail=f"OpenAI API timeout during React generation: {error_msg}",
+                detail=f"LLM API timeout during React generation: {error_msg}",
             )
         elif "connection" in error_msg.lower():
             raise HTTPException(
                 status_code=503,
-                detail=f"OpenAI API connection error during React generation: {error_msg}",
+                detail=f"LLM API connection error during React generation: {error_msg}",
             )
         else:
             raise HTTPException(
                 status_code=500,
-                detail=f"OpenAI API error during React generation: {error_msg}",
+                detail=f"LLM API error during React generation: {error_msg}",
             )
 
 
@@ -336,10 +365,9 @@ async def edit_html_with_images(
     media_type: str,
     html_content: str,
     prompt: str,
-    api_key: str,
 ) -> str:
     """
-    Edit HTML content based on one or two images and a text prompt using OpenAI GPT-5 Responses API.
+    Edit HTML content based on one or two images and a text prompt using the configured LLM.
 
     Args:
         current_ui_base64: Base64 encoded current UI image data
@@ -347,7 +375,6 @@ async def edit_html_with_images(
         media_type: MIME type of the images (e.g., 'image/png')
         html_content: Current HTML content to edit
         prompt: Text prompt describing the changes
-        api_key: OpenAI API key
 
     Returns:
         Edited HTML content as string
@@ -355,45 +382,26 @@ async def edit_html_with_images(
     Raises:
         HTTPException: If API call fails or no content is generated
     """
+    llm_client = LLMClient()
+    model = get_model()
+    provider = get_llm_provider()
+    
+    print(f"Editing HTML using {provider.value} ({model})...")
+    
     try:
-        client = OpenAI(api_key=api_key)
-
-        print("Making Responses API request for HTML editing...")
-
-        current_data_url = f"data:{media_type};base64,{current_ui_base64}"
-        sketch_data_url = (
-            f"data:{media_type};base64,{sketch_base64}" if sketch_base64 else None
-        )
-
-        content_parts = [
-            {"type": "input_image", "image_url": current_data_url},
-            {
-                "type": "input_text",
-                "text": f"CURRENT HTML TO EDIT:\n{html_content}\n\nTEXT PROMPT FOR CHANGES:\n{prompt}",
-            },
-        ]
-        if sketch_data_url:
-            # Insert sketch image after current UI image for context
-            content_parts.insert(
-                1, {"type": "input_image", "image_url": sketch_data_url}
-            )
-
-        input_payload = [
-            {"role": "system", "content": HTML_EDIT_SYSTEM_PROMPT},
-            {"role": "user", "content": content_parts},
-        ]
-
-        response = client.responses.create(
-            model="gpt-5",
-            input=input_payload,
-            reasoning={"effort": "low"},
-            text={"verbosity": "low"},
-        )
-
-        edited_html = (
-            getattr(response, "output_text", None)
-            or getattr(response, "text", None)
-            or ""
+        user_text = f"CURRENT HTML TO EDIT:\n{html_content}\n\nTEXT PROMPT FOR CHANGES:\n{prompt}"
+        
+        # Build images list
+        images = [{"base64": current_ui_base64, "media_type": media_type}]
+        if sketch_base64:
+            images.append({"base64": sketch_base64, "media_type": media_type})
+        
+        edited_html = await llm_client.generate_with_vision(
+            system_prompt=HTML_EDIT_SYSTEM_PROMPT,
+            user_text=user_text,
+            images=images,
+            model=model,
+            max_tokens=16000,
         )
 
         print(f"Received edited HTML content length: {len(edited_html)}")
@@ -401,35 +409,31 @@ async def edit_html_with_images(
         if not edited_html:
             raise HTTPException(
                 status_code=500,
-                detail="No edited HTML content generated by OpenAI GPT-5",
+                detail=f"No edited HTML content generated by {provider.value}",
             )
 
         return edited_html
 
-    except APIError as e:
-        print(f"OpenAI API Error: {e}")
-        raise HTTPException(
-            status_code=500, detail=f"OpenAI API error during HTML editing: {str(e)}"
-        )
+    except HTTPException:
+        raise
     except Exception as e:
-        # Handle various API errors
         error_msg = str(e)
         print(f"Exception occurred: {error_msg}")
         print(f"Exception type: {type(e)}")
         if "timeout" in error_msg.lower():
             raise HTTPException(
                 status_code=408,
-                detail=f"OpenAI API timeout during HTML editing: {error_msg}",
+                detail=f"LLM API timeout during HTML editing: {error_msg}",
             )
         elif "connection" in error_msg.lower():
             raise HTTPException(
                 status_code=503,
-                detail=f"OpenAI API connection error during HTML editing: {error_msg}",
+                detail=f"LLM API connection error during HTML editing: {error_msg}",
             )
         else:
             raise HTTPException(
                 status_code=500,
-                detail=f"OpenAI API error during HTML editing: {error_msg}",
+                detail=f"LLM API error during HTML editing: {error_msg}",
             )
 
 
@@ -437,7 +441,7 @@ async def edit_html_with_images(
 @SLIDE_TO_HTML_ROUTER.post("/", response_model=SlideToHtmlResponse)
 async def convert_slide_to_html(request: SlideToHtmlRequest):
     """
-    Convert a slide image and its OXML data to HTML using Anthropic Claude API.
+    Convert a slide image and its OXML data to HTML using the configured LLM.
 
     Args:
         request: JSON request containing image path and XML content
@@ -446,13 +450,6 @@ async def convert_slide_to_html(request: SlideToHtmlRequest):
         SlideToHtmlResponse with generated HTML
     """
     try:
-        # Get OpenAI API key from environment
-        api_key = os.getenv("OPENAI_API_KEY")
-        if not api_key:
-            raise HTTPException(
-                status_code=500, detail="OPENAI_API_KEY environment variable not set"
-            )
-
         # Resolve image path to actual file system path
         image_path = request.image
 
@@ -494,12 +491,11 @@ async def convert_slide_to_html(request: SlideToHtmlRequest):
         }
         media_type = media_type_map.get(file_extension, "image/png")
 
-        # Generate HTML using the extracted function
+        # Generate HTML using the configured LLM
         html_content = await generate_html_from_slide(
             base64_image=base64_image,
             media_type=media_type,
             xml_content=request.xml,
-            api_key=api_key,
             fonts=request.fonts,
         )
 
@@ -522,7 +518,7 @@ async def convert_slide_to_html(request: SlideToHtmlRequest):
 @HTML_TO_REACT_ROUTER.post("/", response_model=HtmlToReactResponse)
 async def convert_html_to_react(request: HtmlToReactRequest):
     """
-    Convert HTML content to TSX React component using Anthropic Claude API.
+    Convert HTML content to TSX React component using the configured LLM.
 
     Args:
         request: JSON request containing HTML content
@@ -531,13 +527,6 @@ async def convert_html_to_react(request: HtmlToReactRequest):
         HtmlToReactResponse with generated React component
     """
     try:
-        # Get OpenAI API key from environment
-        api_key = os.getenv("OPENAI_API_KEY")
-        if not api_key:
-            raise HTTPException(
-                status_code=500, detail="OPENAI_API_KEY environment variable not set"
-            )
-
         # Validate HTML content
         if not request.html or not request.html.strip():
             raise HTTPException(status_code=400, detail="HTML content cannot be empty")
@@ -571,10 +560,9 @@ async def convert_html_to_react(request: HtmlToReactRequest):
                     ".webp": "image/webp",
                 }.get(ext, "image/png")
 
-        # Convert HTML to React component
+        # Convert HTML to React component using the configured LLM
         react_component = await generate_react_component_from_html(
             html_content=request.html,
-            api_key=api_key,
             image_base64=image_b64,
             media_type=media_type,
         )
@@ -609,7 +597,7 @@ async def edit_html_with_images_endpoint(
     prompt: str = Form(..., description="Text prompt describing the changes"),
 ):
     """
-    Edit HTML content based on one or two uploaded images and a text prompt using Anthropic Claude API.
+    Edit HTML content based on one or two uploaded images and a text prompt using the configured LLM.
 
     Args:
         current_ui_image: Uploaded current UI image file
@@ -621,13 +609,6 @@ async def edit_html_with_images_endpoint(
         HtmlEditResponse with edited HTML
     """
     try:
-        # Get OpenAI API key from environment
-        api_key = os.getenv("OPENAI_API_KEY")
-        if not api_key:
-            raise HTTPException(
-                status_code=500, detail="OPENAI_API_KEY environment variable not set"
-            )
-
         # Validate inputs
         if not html or not html.strip():
             raise HTTPException(status_code=400, detail="HTML content cannot be empty")
@@ -664,14 +645,13 @@ async def edit_html_with_images_endpoint(
         # Use the content type from the uploaded files
         media_type = current_ui_image.content_type
 
-        # Edit HTML using the function
+        # Edit HTML using the configured LLM
         edited_html = await edit_html_with_images(
             current_ui_base64=current_ui_base64,
             sketch_base64=sketch_base64,
             media_type=media_type,
             html_content=html,
             prompt=prompt,
-            api_key=api_key,
         )
 
         edited_html = edited_html.replace("```html", "").replace("```", "")
