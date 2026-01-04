@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Optional
+import json
 from models.llm_message import LLMSystemMessage, LLMUserMessage
 from models.presentation_layout import SlideLayoutModel
 from models.presentation_outline_model import SlideOutlineModel
@@ -13,7 +14,19 @@ def get_system_prompt(
     tone: Optional[str] = None,
     verbosity: Optional[str] = None,
     instructions: Optional[str] = None,
+    schema: Optional[dict] = None,
 ):
+    schema_str = ""
+    if schema:
+        schema_str = f"""
+        # REQUIRED JSON Schema (YOU MUST FOLLOW THIS EXACTLY):
+        ```json
+        {json.dumps(schema, indent=2, ensure_ascii=False)}
+        ```
+        
+        **CRITICAL: Your response MUST match this schema exactly. Do not invent your own structure.**
+        """
+    
     return f"""
         Generate structured slide based on provided outline, follow mentioned steps and notes and provide structured output.
 
@@ -25,6 +38,8 @@ def get_system_prompt(
 
         {"# Verbosity:" if verbosity else ""}
         {verbosity or ""}
+
+        {schema_str}
 
         # Steps
         1. Analyze the outline.
@@ -57,6 +72,7 @@ def get_system_prompt(
         3. Image prompts should be SHORT (under 50 words) and descriptive.
         4. Description fields should be BRIEF and to the point.
         5. ALWAYS complete the entire JSON structure - never leave it incomplete.
+        6. **FOLLOW THE PROVIDED JSON SCHEMA EXACTLY** - do not create your own structure.
 
         # Image and Icon Output Format
         image: {{
@@ -91,11 +107,12 @@ def get_messages(
     tone: Optional[str] = None,
     verbosity: Optional[str] = None,
     instructions: Optional[str] = None,
+    schema: Optional[dict] = None,
 ):
 
     return [
         LLMSystemMessage(
-            content=get_system_prompt(tone, verbosity, instructions),
+            content=get_system_prompt(tone, verbosity, instructions, schema),
         ),
         LLMUserMessage(
             content=get_user_prompt(outline, language),
@@ -139,6 +156,7 @@ async def get_slide_content_from_type_and_outline(
                 tone,
                 verbosity,
                 instructions,
+                schema=response_schema,  # 将 schema 传入 prompt 中
             ),
             response_format=response_schema,
             strict=False,
