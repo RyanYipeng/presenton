@@ -27,8 +27,10 @@ def get_system_prompt(
         **CRITICAL: Your response MUST match this schema exactly. Do not invent your own structure.**
         """
     
-    return f"""
+    return f"""/no_think
         Generate structured slide based on provided outline, follow mentioned steps and notes and provide structured output.
+
+        **IMPORTANT: Do NOT use <think> tags. Do NOT explain your reasoning. Output ONLY the JSON directly.**
 
         {"# User Instructions:" if instructions else ""}
         {instructions or ""}
@@ -68,11 +70,12 @@ def get_system_prompt(
 
         **CRITICAL OUTPUT REQUIREMENTS:**
         1. You MUST respond with ONLY a valid JSON object. No explanations, no markdown code blocks, no additional text before or after the JSON.
-        2. Keep your response CONCISE - do not write overly long descriptions or image prompts.
-        3. Image prompts should be SHORT (under 50 words) and descriptive.
-        4. Description fields should be BRIEF and to the point.
-        5. ALWAYS complete the entire JSON structure - never leave it incomplete.
-        6. **FOLLOW THE PROVIDED JSON SCHEMA EXACTLY** - do not create your own structure.
+        2. **DO NOT use <think> tags or any thinking process. Start your response directly with the JSON.**
+        3. Keep your response CONCISE - do not write overly long descriptions or image prompts.
+        4. Image prompts should be SHORT (under 50 words) and descriptive.
+        5. Description fields should be BRIEF and to the point.
+        6. ALWAYS complete the entire JSON structure - never leave it incomplete.
+        7. **FOLLOW THE PROVIDED JSON SCHEMA EXACTLY** - do not create your own structure.
 
         # Image and Icon Output Format
         image: {{

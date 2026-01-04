@@ -2,6 +2,7 @@ import asyncio
 import base64
 import dirtyjson
 import json
+import re
 from typing import AsyncGenerator, List, Optional, Union
 from fastapi import HTTPException
 from openai import AsyncOpenAI
@@ -655,14 +656,28 @@ class LLMClient:
         2. JSON 被包裹在 markdown 代码块中
         3. JSON 混在其他文本中
         4. 不完整的 JSON（尝试修复）
+        5. 包含 <think>...</think> 标签的响应（Qwen3 等模型）
         """
-        import re
-        import json
         
         if not content or not content.strip():
             return None
         
         content = content.strip()
+        
+        # 0. 首先移除 <think>...</think> 标签及其内容（Qwen3 thinking 模式）
+        think_pattern = r'<think>[\s\S]*?</think>'
+        content_without_think = re.sub(think_pattern, '', content).strip()
+        if content_without_think and content_without_think != content:
+            print(f"[DEBUG] Removed <think> tags from response")
+            content = content_without_think
+        
+        # 如果内容以 <think> 开头但没有闭合标签，尝试找到 JSON 部分
+        if content.startswith('<think>') and '</think>' not in content:
+            # 尝试找到 JSON 开始的位置
+            if '{' in content:
+                json_start = content.index('{')
+                content = content[json_start:]
+                print(f"[DEBUG] Extracted content after unclosed <think> tag")
         
         # 1. 首先尝试直接解析
         try:
