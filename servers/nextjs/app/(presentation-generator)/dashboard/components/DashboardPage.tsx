@@ -8,11 +8,13 @@ import { PresentationGrid } from "@/app/(presentation-generator)/dashboard/compo
 
 
 import Header from "@/app/(presentation-generator)/dashboard/components/Header";
+import { useTranslation } from "@/lib/i18n";
 
 const DashboardPage: React.FC = () => {
   const [presentations, setPresentations] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation();
 
   useEffect(() => {
     const loadData = async () => {
@@ -52,7 +54,7 @@ const DashboardPage: React.FC = () => {
         <main className="container mx-auto px-4 py-8">
           <section>
             <h2 className="text-2xl font-roboto font-medium mb-6">
-              Slide Presentation
+              {t("slidePresentation")}
             </h2>
             <PresentationGrid
               presentations={presentations}

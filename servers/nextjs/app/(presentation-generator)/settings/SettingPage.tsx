@@ -38,9 +38,27 @@ const SettingsPage = () => {
   const [buttonState, setButtonState] = useState<ButtonState>({
     isLoading: false,
     isDisabled: false,
-    text: t("saveConfiguration"),
+    text: "saveConfiguration",
     showProgress: false,
   });
+
+  // Helper function to get translated button text
+  const getButtonText = (textKey: string) => {
+    // Handle downloading progress format: "downloadingModel:percentage"
+    if (textKey.startsWith("downloadingModel:")) {
+      const percentage = textKey.split(":")[1];
+      return `${t("downloadingModel")} (${percentage}%)`;
+    }
+    const translations: Record<string, string> = {
+      saveConfiguration: t("saveConfiguration"),
+      savingConfiguration: t("savingConfiguration"),
+      pleaseSelectModel: t("pleaseSelectModel"),
+      pleaseEnterApiKey: t("pleaseEnterApiKey"),
+      pleaseEnterOllamaUrl: t("pleaseEnterOllamaUrl"),
+      pleaseConfigureComfyUI: t("pleaseConfigureComfyUI"),
+    };
+    return translations[textKey] || textKey;
+  };
 
   const [downloadingModel, setDownloadingModel] = useState<{
     name: string;
@@ -71,7 +89,7 @@ const SettingsPage = () => {
         ...prev,
         isLoading: true,
         isDisabled: true,
-        text: t("savingConfiguration"),
+        text: "savingConfiguration",
       }));
       trackEvent(MixpanelEvent.Settings_SaveConfiguration_API_Call);
       await handleSaveLLMConfig(llmConfig);
@@ -91,7 +109,7 @@ const SettingsPage = () => {
         ...prev,
         isLoading: false,
         isDisabled: false,
-        text: t("saveConfiguration"),
+        text: "saveConfiguration",
       }));
       trackEvent(MixpanelEvent.Navigation, { from: pathname, to: "/upload" });
       router.push("/upload");
@@ -101,7 +119,7 @@ const SettingsPage = () => {
         ...prev,
         isLoading: false,
         isDisabled: false,
-        text: t("saveConfiguration"),
+        text: "saveConfiguration",
       }));
     }
   };
@@ -128,7 +146,7 @@ const SettingsPage = () => {
       setButtonState({
         isLoading: true,
         isDisabled: true,
-        text: `${t("downloadingModel")} (${percentage}%)`,
+        text: `downloadingModel:${percentage}`,
         showProgress: true,
         progressPercentage: percentage,
         status: downloadingModel.status,
@@ -142,7 +160,7 @@ const SettingsPage = () => {
         toast.info(t("modelDownloadedSuccessfully"));
       }, 2000);
     }
-  }, [downloadingModel, t]);
+  }, [downloadingModel]);
 
   useEffect(() => {
     if (!canChangeKeys) {
@@ -184,10 +202,10 @@ const SettingsPage = () => {
             {buttonState.isLoading ? (
               <div className="flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                {buttonState.text}
+                {getButtonText(buttonState.text)}
               </div>
             ) : (
-              buttonState.text
+              getButtonText(buttonState.text)
             )}
           </button>
         </div>

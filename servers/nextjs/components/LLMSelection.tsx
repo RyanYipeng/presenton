@@ -25,6 +25,7 @@ import {
 } from "@/utils/providerUtils";
 import { IMAGE_PROVIDERS, LLM_PROVIDERS } from "@/utils/providerConstants";
 import { LLMConfig } from "@/types/llm_config";
+import { useTranslation } from "@/lib/i18n";
 
 const DALLE_3_QUALITY_OPTIONS = [
   {
@@ -84,6 +85,7 @@ export default function LLMProviderSelection({
   const [llmConfig, setLlmConfig] = useState<LLMConfig>(initialLLMConfig);
   const [openImageProviderSelect, setOpenImageProviderSelect] = useState(false);
   const isImageGenerationDisabled = llmConfig.DISABLE_IMAGE_GENERATION ?? false;
+  const { t } = useTranslation();
 
   useEffect(() => {
     onConfigChange(llmConfig);
@@ -131,14 +133,14 @@ export default function LLMProviderSelection({
         needsOllamaUrl ||
         needsComfyUIConfig,
       text: needsModelSelection
-        ? "Please Select a Model"
+        ? "pleaseSelectModel"
         : needsApiKey
-        ? "Please Enter API Key"
+        ? "pleaseEnterApiKey"
         : needsOllamaUrl
-        ? "Please Enter Ollama URL"
+        ? "pleaseEnterOllamaUrl"
         : needsComfyUIConfig
-        ? "Please Configure ComfyUI"
-        : "Save Configuration",
+        ? "pleaseConfigureComfyUI"
+        : "saveConfiguration",
       showProgress: false,
     });
   }, [llmConfig]);
@@ -259,7 +261,7 @@ export default function LLMProviderSelection({
       return (
         <div className="mb-8">
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            DALL·E 3 Image Quality
+            {t("dalleImageQuality")}
           </label>
           <div className="grid grid-cols-2 gap-3">
             {DALLE_3_QUALITY_OPTIONS.map((option) => (
@@ -277,10 +279,10 @@ export default function LLMProviderSelection({
                 }
               >
                 <div className="text-sm font-medium text-gray-900">
-                  {option.label}
+                  {option.value === "standard" ? t("standard") : t("hd")}
                 </div>
                 <div className="text-xs text-gray-600 mt-1">
-                  {option.description}
+                  {option.value === "standard" ? t("standardDesc") : t("hdDesc")}
                 </div>
               </button>
             ))}
@@ -293,7 +295,7 @@ export default function LLMProviderSelection({
       return (
         <div className="mb-8">
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            GPT Image 1.5 Quality
+            {t("gptImageQuality")}
           </label>
           <div className="grid grid-cols-3 gap-3">
             {GPT_IMAGE_1_5_QUALITY_OPTIONS.map((option) => (
@@ -311,10 +313,10 @@ export default function LLMProviderSelection({
                 }
               >
                 <div className="text-sm font-medium text-gray-900">
-                  {option.label}
+                  {option.value === "low" ? t("low") : option.value === "medium" ? t("medium") : t("high")}
                 </div>
                 <div className="text-xs text-gray-600 mt-1">
-                  {option.description}
+                  {option.value === "low" ? t("lowDesc") : option.value === "medium" ? t("mediumDesc") : t("highDesc")}
                 </div>
               </button>
             ))}
@@ -410,7 +412,7 @@ export default function LLMProviderSelection({
         <div className="my-8">
           <div className="flex items-center justify-between mb-4 bg-green-50 p-2 rounded-sm">
             <label className="text-sm font-medium text-gray-700">
-              Disable Image Generation
+              {t("disableImageGeneration")}
             </label>
             <Switch
               checked={isImageGenerationDisabled}
@@ -424,8 +426,7 @@ export default function LLMProviderSelection({
           </div>
           <p className="text-sm text-gray-500 flex items-center gap-2">
             <span className="block w-1 h-1 rounded-full bg-gray-400"></span>
-            When enabled, slides will not include automatically generated
-            images.
+            {t("disableImageGenerationDesc")}
           </p>
         </div>
 
@@ -434,7 +435,7 @@ export default function LLMProviderSelection({
             {/* Image Provider Selection */}
             <div className="my-8">
               <label className="block text-sm font-medium text-gray-700 mb-3">
-                Select Image Provider
+                {t("selectImageProvider")}
               </label>
               <div className="w-full">
                 <Popover
@@ -453,7 +454,7 @@ export default function LLMProviderSelection({
                           {llmConfig.IMAGE_PROVIDER
                             ? IMAGE_PROVIDERS[llmConfig.IMAGE_PROVIDER]
                                 ?.label || llmConfig.IMAGE_PROVIDER
-                            : "Select image provider"}
+                            : t("selectImageProvider")}
                         </span>
                       </div>
                       <ChevronsUpDown className="w-4 h-4 text-gray-500" />
@@ -465,9 +466,9 @@ export default function LLMProviderSelection({
                     style={{ width: "var(--radix-popover-trigger-width)" }}
                   >
                     <Command>
-                      <CommandInput placeholder="Search provider..." />
+                      <CommandInput placeholder={t("searchProvider")} />
                       <CommandList>
-                        <CommandEmpty>No provider found.</CommandEmpty>
+                        <CommandEmpty>{t("noProviderFound")}</CommandEmpty>
                         <CommandGroup>
                           {Object.values(IMAGE_PROVIDERS).map(
                             (provider, index) => (
@@ -553,7 +554,7 @@ export default function LLMProviderSelection({
                     <div className="mb-8 space-y-4">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                          ComfyUI Server URL
+                          {t("comfyuiServerUrl")}
                         </label>
                         <div className="relative">
                           <input
@@ -571,17 +572,16 @@ export default function LLMProviderSelection({
                         </div>
                         <p className="mt-2 text-sm text-gray-500 flex items-center gap-2">
                           <span className="block w-1 h-1 rounded-full bg-gray-400"></span>
-                          Use your machine IP address (not localhost) when
-                          running in Docker
+                          {t("comfyuiUrlHint")}
                         </p>
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Workflow JSON
+                          {t("workflowJson")}
                         </label>
                         <div className="relative">
                           <textarea
-                            placeholder='Paste your ComfyUI workflow JSON here (export via "Export (API)" in ComfyUI)'
+                            placeholder={t("workflowJsonPlaceholder")}
                             className="w-full px-4 py-2.5 outline-none border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors font-mono text-xs"
                             rows={6}
                             value={llmConfig.COMFYUI_WORKFLOW || ""}
@@ -594,8 +594,7 @@ export default function LLMProviderSelection({
                           />
                         </div>
                         <p className="mt-2 text-sm text-gray-500">
-                          Export your workflow from ComfyUI using &quot;Export
-                          (API)&quot; and paste the JSON here.
+                          {t("workflowJsonHint")}
                         </p>
                       </div>
                     </div>
@@ -624,7 +623,7 @@ export default function LLMProviderSelection({
                     </div>
                     <p className="mt-2 text-sm text-gray-500 flex items-center gap-2">
                       <span className="block w-1 h-1 rounded-full bg-gray-400"></span>
-                      API key for {provider.label} image generation
+                      {t("apiKeyFor")} {provider.label} {t("imageGeneration")}
                     </p>
                   </div>
                 );
@@ -638,10 +637,9 @@ export default function LLMProviderSelection({
             <Info className="w-5 h-5 text-blue-500 mt-0.5" />
             <div>
               <h3 className="text-sm font-medium text-blue-900 mb-1">
-                Selected Models
+                {t("selectedModels")}
               </h3>
               <p className="text-sm text-blue-700">
-                Using{" "}
                 {llmConfig.LLM === "ollama"
                   ? llmConfig.OLLAMA_MODEL ?? "xxxxx"
                   : llmConfig.LLM === "custom"
@@ -653,17 +651,16 @@ export default function LLMProviderSelection({
                   : llmConfig.LLM === "openai"
                   ? llmConfig.OPENAI_MODEL ?? "xxxxx"
                   : "xxxxx"}{" "}
-                for text generation{" "}
+                {t("usingForTextGeneration")}{" "}
                 {isImageGenerationDisabled ? (
-                  "and image generation is disabled."
+                  t("andImageGenerationDisabled")
                 ) : (
                   <>
-                    and{" "}
+                    {t("forImages")}:{" "}
                     {llmConfig.IMAGE_PROVIDER &&
                     IMAGE_PROVIDERS[llmConfig.IMAGE_PROVIDER]
                       ? IMAGE_PROVIDERS[llmConfig.IMAGE_PROVIDER].label
-                      : "xxxxx"}{" "}
-                    for images
+                      : "xxxxx"}
                   </>
                 )}
               </p>

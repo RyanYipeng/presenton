@@ -18,11 +18,13 @@ import { SaveLayoutModal } from "./components/SaveLayoutModal";
 import EachSlide from "./components/EachSlide/NewEachSlide";
 import { APIKeyWarning } from "./components/APIKeyWarning";
 import { trackEvent, MixpanelEvent } from "@/utils/mixpanel";
+import { useTranslation } from "@/lib/i18n";
 
 const CustomTemplatePage = () => {
   const router = useRouter();
   const pathname = usePathname();
   const { refetch } = useLayout();
+  const { t } = useTranslation();
   
   // Custom hooks for different concerns
   const { hasRequiredKey, isRequiredKeyLoading, provider, model, supportsVision, visionWarning } = useAPIKeyCheck();
@@ -84,7 +86,7 @@ const CustomTemplatePage = () => {
 
   // Loading state
   if (isRequiredKeyLoading) {
-    return <LoadingSpinner message="Checking LLM Configuration..." />;
+    return <LoadingSpinner message={t("checkingLLMConfiguration")} />;
   }
 
   // LLM not configured warning
@@ -104,7 +106,7 @@ const CustomTemplatePage = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
               <div>
-                <p className="text-sm font-medium text-yellow-800">Vision Capability Warning</p>
+                <p className="text-sm font-medium text-yellow-800">{t("visionCapabilityWarning")}</p>
                 <p className="text-sm text-yellow-700 mt-1">{visionWarning}</p>
               </div>
             </div>
@@ -115,8 +117,8 @@ const CustomTemplatePage = () => {
         {provider && model && (
           <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-sm text-blue-700">
-              Using <strong>{provider.toUpperCase()}</strong> ({model}) for template generation
-              {supportsVision && <span className="ml-2 text-green-600">✓ Vision supported</span>}
+              {t("usingProvider")} <strong>{provider.toUpperCase()}</strong> ({model}) {t("forTemplateGeneration")}
+              {supportsVision && <span className="ml-2 text-green-600">✓ {t("visionSupported")}</span>}
             </p>
           </div>
         )}
@@ -124,15 +126,14 @@ const CustomTemplatePage = () => {
         {/* Header */}
         <div className="text-center space-y-2 my-6">
           <h1 className="text-4xl font-bold text-gray-900">
-            Custom Template Processor
+            {t("customTemplateProcessor")}
           </h1>
           <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-            Upload your PDF or PPTX file to extract slides and convert them to
-            a template which you can use to generate AI presentations.
+            {t("customTemplateDescription")}
           </p>
           <div className="max-w-2xl mx-auto mt-2">
             <div className="inline-block rounded border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-700">
-              AI template generation can take around 5 minutes per slide.
+              {t("aiTemplateGenerationTime")}
             </div>
           </div>
         </div>

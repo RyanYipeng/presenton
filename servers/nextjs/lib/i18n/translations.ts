@@ -58,12 +58,17 @@ export const translations = {
     processingDocuments: "Processing documents...",
     largeDocumentWarning: "It might take a few minutes for large documents.",
     generatingOutlines: "Generating outlines...",
+    loadingLayouts: "Loading Layouts",
+    discoveringLayouts: "Discovering and loading layout components...",
     
     // Error Messages
     selectSlidesAndLanguage: "Please select number of Slides & Language",
     noPromptOrDocument: "No Prompt or Document Provided",
     errorInUpload: "Error in upload page.",
     error: "Error",
+    somethingWentWrong: "Something went wrong",
+    failedToLoadLayouts: "Failed to load layouts. Please check your layout files and try again.",
+    tryAgain: "Try again",
     
     // Settings Page
     saveConfiguration: "Save Configuration",
@@ -82,6 +87,68 @@ export const translations = {
     
     // Language Toggle
     switchLanguage: "Switch Language",
+    
+    // Dashboard Page
+    slidePresentation: "Slide Presentation",
+    createNewPresentation: "Create New Presentation",
+    createVideoPresentation: "Create Video Presentation",
+    startFromScratch: "Start from scratch and bring your ideas to life",
+    
+    // Template Preview Page
+    allTemplates: "All Templates",
+    templatesCount: "templates",
+    customAITemplates: "Custom AI Templates",
+    createCustomTemplate: "Create Custom Template",
+    inbuiltTemplates: "Inbuilt Templates",
+    copiedToClipboard: "Copied to clipboard",
+    createFirstCustomTemplate: "Create your first custom template",
+    noTemplateFound: "No Template Found",
+    noValidTemplateFiles: "No valid Template files were discovered. Make sure your layout components export both a default component and a Schema.",
+    expectedStructure: "Expected structure:",
+    
+    // Custom Template Page
+    customTemplateProcessor: "Custom Template Processor",
+    customTemplateDescription: "Upload your PDF or PPTX file to extract slides and convert them to a template which you can use to generate AI presentations.",
+    aiTemplateGenerationTime: "AI template generation can take around 5 minutes per slide.",
+    checkingLLMConfiguration: "Checking LLM Configuration...",
+    visionCapabilityWarning: "Vision Capability Warning",
+    usingProvider: "Using",
+    forTemplateGeneration: "for template generation",
+    visionSupported: "Vision supported",
+    
+    // LLM Selection
+    disableImageGeneration: "Disable Image Generation",
+    disableImageGenerationDesc: "When enabled, slides will not include automatically generated images.",
+    selectImageProvider: "Select Image Provider",
+    searchProvider: "Search provider...",
+    noProviderFound: "No provider found.",
+    selectedModels: "Selected Models",
+    usingForTextGeneration: "for text generation",
+    andImageGenerationDisabled: "and image generation is disabled.",
+    forImages: "for images",
+    pleaseSelectModel: "Please Select a Model",
+    pleaseEnterApiKey: "Please Enter API Key",
+    pleaseEnterOllamaUrl: "Please Enter Ollama URL",
+    pleaseConfigureComfyUI: "Please Configure ComfyUI",
+    comfyuiServerUrl: "ComfyUI Server URL",
+    comfyuiUrlHint: "Use your machine IP address (not localhost) when running in Docker",
+    workflowJson: "Workflow JSON",
+    workflowJsonPlaceholder: "Paste your ComfyUI workflow JSON here (export via \"Export (API)\" in ComfyUI)",
+    workflowJsonHint: "Export your workflow from ComfyUI using \"Export (API)\" and paste the JSON here.",
+    apiKeyFor: "API key for",
+    imageGeneration: "image generation",
+    dalleImageQuality: "DALL·E 3 Image Quality",
+    gptImageQuality: "GPT Image 1.5 Quality",
+    standard: "Standard",
+    standardDesc: "Faster generation with lower cost",
+    hd: "HD",
+    hdDesc: "Higher quality images with increased cost",
+    low: "Low",
+    lowDesc: "Fastest and most cost-effective",
+    medium: "Medium",
+    mediumDesc: "Balanced quality and speed",
+    high: "High",
+    highDesc: "Best quality with longer generation time",
   },
   zh: {
     // Header Navigation
@@ -142,12 +209,17 @@ export const translations = {
     processingDocuments: "正在处理文档...",
     largeDocumentWarning: "大型文档可能需要几分钟时间。",
     generatingOutlines: "正在生成大纲...",
+    loadingLayouts: "正在加载布局",
+    discoveringLayouts: "正在发现和加载布局组件...",
     
     // Error Messages
     selectSlidesAndLanguage: "请选择幻灯片数量和语言",
     noPromptOrDocument: "未提供提示或文档",
     errorInUpload: "上传页面出错。",
     error: "错误",
+    somethingWentWrong: "出现错误",
+    failedToLoadLayouts: "加载布局失败。请检查您的布局文件并重试。",
+    tryAgain: "重试",
     
     // Settings Page
     saveConfiguration: "保存配置",
@@ -166,6 +238,68 @@ export const translations = {
     
     // Language Toggle
     switchLanguage: "切换语言",
+    
+    // Dashboard Page
+    slidePresentation: "幻灯片演示",
+    createNewPresentation: "创建新演示",
+    createVideoPresentation: "创建视频演示",
+    startFromScratch: "从零开始，将您的想法变为现实",
+    
+    // Template Preview Page
+    allTemplates: "所有模板",
+    templatesCount: "个模板",
+    customAITemplates: "自定义 AI 模板",
+    createCustomTemplate: "创建自定义模板",
+    inbuiltTemplates: "内置模板",
+    copiedToClipboard: "已复制到剪贴板",
+    createFirstCustomTemplate: "创建您的第一个自定义模板",
+    noTemplateFound: "未找到模板",
+    noValidTemplateFiles: "未发现有效的模板文件。请确保您的布局组件同时导出默认组件和 Schema。",
+    expectedStructure: "预期结构：",
+    
+    // Custom Template Page
+    customTemplateProcessor: "自定义模板处理器",
+    customTemplateDescription: "上传您的 PDF 或 PPTX 文件以提取幻灯片并将其转换为可用于生成 AI 演示文稿的模板。",
+    aiTemplateGenerationTime: "AI 模板生成每张幻灯片大约需要 5 分钟。",
+    checkingLLMConfiguration: "正在检查 LLM 配置...",
+    visionCapabilityWarning: "视觉能力警告",
+    usingProvider: "正在使用",
+    forTemplateGeneration: "进行模板生成",
+    visionSupported: "支持视觉",
+    
+    // LLM Selection
+    disableImageGeneration: "禁用图像生成",
+    disableImageGenerationDesc: "启用后，幻灯片将不包含自动生成的图像。",
+    selectImageProvider: "选择图像提供商",
+    searchProvider: "搜索提供商...",
+    noProviderFound: "未找到提供商。",
+    selectedModels: "已选模型",
+    usingForTextGeneration: "用于文本生成",
+    andImageGenerationDisabled: "且图像生成已禁用。",
+    forImages: "用于图像",
+    pleaseSelectModel: "请选择模型",
+    pleaseEnterApiKey: "请输入 API 密钥",
+    pleaseEnterOllamaUrl: "请输入 Ollama URL",
+    pleaseConfigureComfyUI: "请配置 ComfyUI",
+    comfyuiServerUrl: "ComfyUI 服务器 URL",
+    comfyuiUrlHint: "在 Docker 中运行时请使用您的机器 IP 地址（而非 localhost）",
+    workflowJson: "工作流 JSON",
+    workflowJsonPlaceholder: "在此粘贴您的 ComfyUI 工作流 JSON（通过 ComfyUI 中的导出 API 导出）",
+    workflowJsonHint: "使用导出 API 从 ComfyUI 导出您的工作流并在此粘贴 JSON。",
+    apiKeyFor: "API 密钥用于",
+    imageGeneration: "图像生成",
+    dalleImageQuality: "DALL·E 3 图像质量",
+    gptImageQuality: "GPT Image 1.5 质量",
+    standard: "标准",
+    standardDesc: "更快的生成速度，成本更低",
+    hd: "高清",
+    hdDesc: "更高质量的图像，成本增加",
+    low: "低",
+    lowDesc: "最快且最具成本效益",
+    medium: "中",
+    mediumDesc: "质量和速度平衡",
+    high: "高",
+    highDesc: "最佳质量，生成时间更长",
   },
 } as const;
 
