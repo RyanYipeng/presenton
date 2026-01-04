@@ -3,6 +3,7 @@ import json
 import math
 import traceback
 import uuid
+import time
 import dirtyjson
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -37,6 +38,9 @@ async def stream_outlines(
     temp_dir = TEMP_FILE_SERVICE.create_temp_dir()
 
     async def inner():
+        start_time = time.time()
+        print(f"[TIMING] Outline generation started for presentation {id}")
+        
         yield SSEStatusResponse(
             status="Generating presentation outlines..."
         ).to_string()
@@ -73,6 +77,8 @@ async def stream_outlines(
             await asyncio.sleep(0)
 
             if isinstance(chunk, HTTPException):
+                elapsed_time = time.time() - start_time
+                print(f"[TIMING] Outline generation FAILED for presentation {id} after {elapsed_time:.2f} seconds")
                 yield SSEErrorResponse(detail=chunk.detail).to_string()
                 return
 
@@ -89,6 +95,8 @@ async def stream_outlines(
             )
         except Exception as e:
             traceback.print_exc()
+            elapsed_time = time.time() - start_time
+            print(f"[TIMING] Outline generation FAILED (JSON parse error) for presentation {id} after {elapsed_time:.2f} seconds")
             yield SSEErrorResponse(
                 detail=f"Failed to generate presentation outlines. Please try again. {str(e)}",
             ).to_string()
@@ -105,6 +113,10 @@ async def stream_outlines(
 
         sql_session.add(presentation)
         await sql_session.commit()
+
+        elapsed_time = time.time() - start_time
+        print(f"[TIMING] ✅ Outline generation COMPLETED for presentation {id}")
+        print(f"[TIMING] ✅ Outline total time: {elapsed_time:.2f} seconds ({len(presentation_outlines.slides)} slides)")
 
         yield SSECompleteResponse(
             key="presentation", value=presentation.model_dump(mode="json")

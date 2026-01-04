@@ -4,6 +4,7 @@ import json
 import math
 import os
 import random
+import time
 import traceback
 from typing import Annotated, List, Literal, Optional, Tuple
 import dirtyjson
@@ -276,6 +277,9 @@ async def stream_presentation(
     image_generation_service = ImageGenerationService(get_images_directory())
 
     async def inner():
+        ppt_start_time = time.time()
+        print(f"[TIMING] PPT generation started for presentation {id}")
+        
         structure = presentation.get_structure()
         layout = presentation.get_layout()
         outline = presentation.get_presentation_outline()
@@ -288,22 +292,77 @@ async def stream_presentation(
             event="response",
             data=json.dumps({"type": "chunk", "chunk": '{ "slides": [ '}),
         ).to_string()
-        for i, slide_layout_index in enumerate(structure.slides):
-            slide_layout = layout.slides[slide_layout_index]
 
-            try:
-                slide_content = await get_slide_content_from_type_and_outline(
-                    slide_layout,
+        # 并发生成所有 slide 内容，提高速度
+        slide_layouts = [layout.slides[idx] for idx in structure.slides]
+        
+        # 批量并发生成 slide 内容
+        batch_size = 4  # 每批并发 4 个，避免对 API 压力过大
+        all_slide_contents = []
+        
+        total_slides = len(slide_layouts)
+        print(f"[DEBUG] Starting slide content generation: {total_slides} slides in batches of {batch_size}")
+        
+        for batch_start in range(0, len(slide_layouts), batch_size):
+            batch_end = min(batch_start + batch_size, len(slide_layouts))
+            batch_num = batch_start // batch_size + 1
+            
+            print(f"[DEBUG] Generating batch {batch_num}: slides {batch_start + 1} to {batch_end}")
+            batch_start_time = time.time()
+            
+            content_tasks = [
+                get_slide_content_from_type_and_outline(
+                    slide_layouts[i],
                     outline.slides[i],
                     presentation.language,
                     presentation.tone,
                     presentation.verbosity,
                     presentation.instructions,
                 )
+                for i in range(batch_start, batch_end)
+            ]
+            
+            try:
+                # 添加超时机制，每批最多等待 300 秒（5分钟），给慢速 API 更多时间
+                batch_contents = await asyncio.wait_for(
+                    asyncio.gather(*content_tasks, return_exceptions=True),
+                    timeout=300.0
+                )
+                batch_elapsed = time.time() - batch_start_time
+                print(f"[DEBUG] Batch {batch_num} completed in {batch_elapsed:.2f}s")
+                
+                for idx, content in enumerate(batch_contents):
+                    slide_idx = batch_start + idx + 1
+                    if isinstance(content, Exception):
+                        print(f"[ERROR] Slide {slide_idx} generation failed: {content}")
+                        yield SSEErrorResponse(detail=f"Slide {slide_idx} generation failed: {str(content)}").to_string()
+                        return
+                    print(f"[DEBUG] Slide {slide_idx} content received")
+                    all_slide_contents.append(content)
+                    
+            except asyncio.TimeoutError:
+                batch_elapsed = time.time() - batch_start_time
+                print(f"[ERROR] Batch {batch_num} timed out after {batch_elapsed:.2f} seconds")
+                yield SSEErrorResponse(detail=f"Slide generation timed out for batch {batch_num} after 300 seconds").to_string()
+                return
+            except asyncio.CancelledError:
+                print(f"[WARNING] Batch {batch_num} was cancelled (client disconnected?)")
+                return
             except HTTPException as e:
+                print(f"[ERROR] HTTPException in batch {batch_num}: {e.detail}")
                 yield SSEErrorResponse(detail=e.detail).to_string()
                 return
+            except Exception as e:
+                print(f"[ERROR] Unexpected error in batch {batch_num}: {type(e).__name__}: {e}")
+                yield SSEErrorResponse(detail=f"Unexpected error: {str(e)}").to_string()
+                return
 
+        print(f"[DEBUG] All {total_slides} slides generated, now outputting...")
+
+        # 按顺序输出所有 slide
+        for i, slide_content in enumerate(all_slide_contents):
+            slide_layout = slide_layouts[i]
+            
             slide = SlideModel(
                 presentation=id,
                 layout_group=layout.name,
@@ -332,10 +391,14 @@ async def stream_presentation(
             data=json.dumps({"type": "chunk", "chunk": " ] }"}),
         ).to_string()
 
+        print(f"[DEBUG] Starting asset generation for {len(async_assets_generation_tasks)} slides...")
+        asset_start_time = time.time()
         generated_assets_lists = await asyncio.gather(*async_assets_generation_tasks)
         generated_assets = []
         for assets_list in generated_assets_lists:
             generated_assets.extend(assets_list)
+        asset_elapsed = time.time() - asset_start_time
+        print(f"[DEBUG] Asset generation completed, {len(generated_assets)} assets generated in {asset_elapsed:.2f}s")
 
         # Moved this here to make sure new slides are generated before deleting the old ones
         await sql_session.execute(
@@ -352,6 +415,10 @@ async def stream_presentation(
             **presentation.model_dump(),
             slides=slides,
         )
+
+        ppt_elapsed_time = time.time() - ppt_start_time
+        print(f"[TIMING] ✅ PPT generation COMPLETED for presentation {id}")
+        print(f"[TIMING] ✅ PPT total time: {ppt_elapsed_time:.2f} seconds ({len(slides)} slides, {len(generated_assets)} assets)")
 
         yield SSECompleteResponse(
             key="presentation",
